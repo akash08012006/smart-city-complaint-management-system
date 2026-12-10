@@ -1,0 +1,114 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart City - Citizen Dashboard</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f1f5f9;
+            margin: 0;
+            padding: 25px;
+        }
+
+        header {
+            background: #1e3a8a;
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+        }
+
+        .container {
+            max-width: 850px;
+            margin: 30px auto;
+        }
+
+        .card {
+            background: white;
+            padding: 22px;
+            margin: 18px 0;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px #00000015;
+        }
+
+        button {
+            background: #2563eb;
+            color: white;
+            border: none;
+            padding: 12px 18px;
+            border-radius: 6px;
+            cursor: pointer;
+            margin: 5px;
+        }
+
+        button:hover {
+            background: #1d4ed8;
+        }
+
+        #welcome {
+            color: #1e3a8a;
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h1>Smart City Complaint Management System</h1>
+    <p>Citizen Dashboard</p>
+</header>
+
+<div class="container">
+
+    <div class="card">
+        <h2 id="welcome">Welcome, Citizen!</h2>
+        <p>Manage your complaints easily.</p>
+    </div>
+
+    <div class="card">
+        <h3>Submit a Complaint</h3>
+        <p>Report civic issues in your area.</p>
+        <button onclick="location.href='complaint.html'">
+            Submit Complaint
+        </button>
+    </div>
+
+    <div class="card">
+        <h3>Track My Complaints</h3>
+        <p>Check the status of your submitted complaints.</p>
+        <button onclick="location.href='tracking.html'">
+            View My Complaints
+        </button>
+    </div>
+
+    <div class="card">
+        <button onclick="logout()">Logout</button>
+    </div>
+
+</div>
+
+<script>
+    const token = localStorage.getItem("token");
+    const user = JSON.parse(localStorage.getItem("user") || "null");
+
+    if (!token || !user) {
+        alert("Please login first!");
+        window.location.href = "test.html";
+    } else {
+        document.getElementById("welcome").innerText =
+            "Welcome, " + user.name + "!";
+    }
+
+    function logout() {
+        localStorage.removeItem("token");
+        localStorage.removeItem("user");
+        window.location.href = "test.html";
+    }
+</script>
+
+</body>
+</html>

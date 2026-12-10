@@ -1,0 +1,457 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart City - Admin Dashboard</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: #f1f5f9;
+            margin: 0;
+            padding: 25px;
+        }
+
+        h1 {
+            color: #1e293b;
+            text-align: center;
+        }
+
+        button, select, input {
+            padding: 11px 14px;
+            border-radius: 6px;
+            border: 1px solid #cbd5e1;
+            cursor: pointer;
+        }
+
+        .dashboard-stats {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+            max-width: 900px;
+            margin: 25px auto;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            box-shadow: 0 2px 8px #00000015;
+        }
+
+        .stat-card h2 {
+            margin: 5px 0;
+            font-size: 30px;
+            color: #2563eb;
+        }
+
+        .stat-card p {
+            color: #64748b;
+            margin: 5px 0;
+        }
+
+        .complaint-card {
+            background: white;
+            padding: 20px;
+            margin: 18px auto;
+            max-width: 750px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px #00000015;
+        }
+
+        .complaint-card h3 {
+            color: #2563eb;
+        }
+
+        .status {
+            font-weight: bold;
+            color: #d97706;
+        }
+
+        .update-btn {
+            background: #2563eb;
+            color: white;
+            border: none;
+        }
+
+        .refresh-btn {
+            background: #1e3a8a;
+            color: white;
+            border: none;
+        }
+
+        #message {
+            text-align: center;
+            margin: 15px;
+            font-weight: bold;
+        }
+
+        .search-section {
+            max-width: 750px;
+            margin: 25px auto;
+        }
+
+        .search-section input,
+        .search-section select {
+            width: 100%;
+            margin-bottom: 12px;
+            background: white;
+        }
+
+        @media (max-width: 650px) {
+            .dashboard-stats {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            body {
+                padding: 12px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>Smart City Admin Dashboard</h1>
+
+    <p style="text-align:center;">
+        <button class="refresh-btn" onclick="loadComplaints()">
+            Refresh Complaints
+        </button>
+
+        <button onclick="logout()">
+            Logout
+        </button>
+    </p>
+
+    <div id="message"></div>
+
+    <!-- DASHBOARD STATISTICS -->
+
+    <div class="dashboard-stats">
+
+        <div class="stat-card">
+            <p>Total Complaints</p>
+            <h2 id="totalCount">0</h2>
+        </div>
+
+        <div class="stat-card">
+            <p>Pending</p>
+            <h2 id="pendingCount">0</h2>
+        </div>
+
+        <div class="stat-card">
+            <p>In Progress</p>
+            <h2 id="progressCount">0</h2>
+        </div>
+
+        <div class="stat-card">
+            <p>Resolved</p>
+            <h2 id="resolvedCount">0</h2>
+        </div>
+
+    </div>
+
+    <!-- SEARCH AND FILTER -->
+
+    <div class="search-section">
+
+        <input
+            type="text"
+            id="searchInput"
+            placeholder="Search by title, complaint ID, category or location..."
+            oninput="filterComplaints()"
+        >
+
+        <select id="filterStatus" onchange="filterComplaints()">
+            <option value="All">All Complaints</option>
+            <option value="Pending">Pending</option>
+            <option value="In Progress">In Progress</option>
+            <option value="Resolved">Resolved</option>
+        </select>
+
+    </div>
+
+    <!-- COMPLAINT LIST -->
+
+    <div id="complaints"></div>
+
+    <script>
+
+        // ADMIN ACCESS PROTECTION
+
+        const loggedInToken = localStorage.getItem("token");
+        const loggedInUser = JSON.parse(
+            localStorage.getItem("user") || "null"
+        );
+
+        const isAdmin =
+            loggedInToken &&
+            loggedInUser &&
+            loggedInUser.role === "admin";
+
+        if (!isAdmin) {
+            alert("Access denied! Admin only.");
+            window.location.replace("test.html");
+        }
+
+        let allComplaints = [];
+
+        // LOAD ALL COMPLAINTS
+
+        async function loadComplaints() {
+
+            if (!isAdmin) {
+                return;
+            }
+
+            const token = localStorage.getItem("token");
+
+            const container = document.getElementById("complaints");
+            const message = document.getElementById("message");
+
+            if (!token) {
+                message.innerText = "Please login first!";
+                return;
+            }
+
+            message.innerText = "Loading complaints...";
+            container.innerHTML = "";
+
+            try {
+
+                const response = await fetch("/api/admin/all", {
+                    headers: {
+                        "Authorization": "Bearer " + token
+                    }
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    message.innerText = data.message;
+                    return;
+                }
+
+                allComplaints = data.complaints;
+
+                // UPDATE DASHBOARD COUNTS
+
+                document.getElementById("totalCount").innerText =
+                    allComplaints.length;
+
+                document.getElementById("pendingCount").innerText =
+                    allComplaints.filter(c => c.status === "Pending").length;
+
+                document.getElementById("progressCount").innerText =
+                    allComplaints.filter(c => c.status === "In Progress").length;
+
+                document.getElementById("resolvedCount").innerText =
+                    allComplaints.filter(c => c.status === "Resolved").length;
+
+                message.innerText =
+                    "Total Complaints: " + allComplaints.length;
+
+                displayComplaints(allComplaints);
+
+            } catch (error) {
+
+                message.innerText = "Error: " + error.message;
+
+            }
+        }
+
+        // DISPLAY COMPLAINT CARDS
+
+        function displayComplaints(complaints) {
+
+            const container = document.getElementById("complaints");
+
+            container.innerHTML = "";
+
+            if (complaints.length === 0) {
+                container.innerHTML =
+                    "<p style='text-align:center;'>No complaints found.</p>";
+                return;
+            }
+
+            complaints.forEach(c => {
+
+                const card = document.createElement("div");
+                card.className = "complaint-card";
+
+                const heading = document.createElement("h3");
+                heading.textContent = c.title;
+
+                const fields = [
+                    ["Complaint ID", c.complaintId],
+                    ["Citizen", c.user ? c.user.name : "Unknown"],
+                    ["Email", c.user ? c.user.email : "Unknown"],
+                    ["Category", c.category],
+                    ["Description", c.description],
+                    ["Location", c.location]
+                ];
+
+                card.appendChild(heading);
+
+                fields.forEach(([label, value]) => {
+
+                    const p = document.createElement("p");
+                    const b = document.createElement("b");
+
+                    b.textContent = label + ": ";
+                    p.appendChild(b);
+                    p.appendChild(
+                        document.createTextNode(value || "")
+                    );
+
+                    card.appendChild(p);
+
+                });
+
+                const statusP = document.createElement("p");
+                const statusLabel = document.createElement("b");
+                const statusSpan = document.createElement("span");
+
+                statusLabel.textContent = "Current Status: ";
+                statusSpan.className = "status";
+                statusSpan.textContent = c.status;
+
+                statusP.appendChild(statusLabel);
+                statusP.appendChild(statusSpan);
+                card.appendChild(statusP);
+
+                const select = document.createElement("select");
+                select.id = "status-" + c._id;
+
+                ["Pending", "In Progress", "Resolved"].forEach(status => {
+
+                    const option = document.createElement("option");
+                    option.value = status;
+                    option.textContent = status;
+
+                    select.appendChild(option);
+
+                });
+
+                select.value = c.status;
+
+                const button = document.createElement("button");
+                button.className = "update-btn";
+                button.textContent = "Update Status";
+                button.onclick = () => updateStatus(c._id);
+
+                card.appendChild(select);
+                card.appendChild(button);
+
+                container.appendChild(card);
+
+            });
+
+        }
+
+        // SEARCH AND FILTER
+
+        function filterComplaints() {
+
+            const search = document.getElementById("searchInput")
+                .value.toLowerCase();
+
+            const status = document.getElementById("filterStatus").value;
+
+            const filtered = allComplaints.filter(c => {
+
+                const searchText = [
+                    c.title,
+                    c.complaintId,
+                    c.category,
+                    c.location,
+                    c.description,
+                    c.user ? c.user.name : "",
+                    c.user ? c.user.email : ""
+                ].join(" ").toLowerCase();
+
+                const matchesSearch = searchText.includes(search);
+
+                const matchesStatus =
+                    status === "All" || c.status === status;
+
+                return matchesSearch && matchesStatus;
+
+            });
+
+            displayComplaints(filtered);
+
+        }
+
+        // UPDATE COMPLAINT STATUS
+
+        async function updateStatus(id) {
+
+            if (!isAdmin) {
+                return;
+            }
+
+            const token = localStorage.getItem("token");
+
+            const status = document.getElementById("status-" + id).value;
+
+            try {
+
+                const response = await fetch("/api/admin/update/" + id, {
+
+                    method: "PUT",
+
+                    headers: {
+                        "Content-Type": "application/json",
+                        "Authorization": "Bearer " + token
+                    },
+
+                    body: JSON.stringify({ status })
+
+                });
+
+                const data = await response.json();
+
+                alert(data.message);
+
+                if (response.ok) {
+                    loadComplaints();
+                }
+
+            } catch (error) {
+
+                alert("Error: " + error.message);
+
+            }
+
+        }
+
+        // LOGOUT
+
+        function logout() {
+
+            localStorage.removeItem("token");
+            localStorage.removeItem("user");
+
+            window.location.href = "test.html";
+
+        }
+
+        // LOAD ONLY FOR ADMIN
+
+        if (isAdmin) {
+            loadComplaints();
+        }
+
+    </script>
+
+</body>
+</html>
